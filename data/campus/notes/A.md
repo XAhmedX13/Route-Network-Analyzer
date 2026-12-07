@@ -192,3 +192,15 @@ CORE continuation: adjusted Plaza P003/P005 door positions and routed the P000 c
 ### To check later: latest doors and stairs
 
 - Verify the closet opening, P003/P005 shared door, and upper central-stair door and shaft positions. The graph is incomplete: the Garden enclosure, all unverified paths, the room inventory and the entrance/shaft audit remain open.
+
+CORE continuation: the existing dataset had acquired 731 additional `RW` route points since the preceding entry; these are route geometry, not newly inventoried rooms. Adjusted Garden G007/G047 points toward their reception-side doors and refreshed the sketches. Current data: 1,075 locations and 1,083 edges (Garden 460, Plaza 280, First 181, Second 154); the real loader accepts them. The structural checker still reports two components on Garden and for CORE as a whole.
+
+### To check later: additional route points
+
+- Review the newly present `RW` paths against the drawings, including room doors and accessibility. Confirm the G007/G047 door positions after the adjustments. The disconnected Garden theater stair enclosure, room completeness, entrances and shaft matches remain open; the large location increase does not establish that additional rooms were catalogued.
+
+CORE inventory review: rendered a separate candidate contact sheet per floor by matching the drawn `R.NO.` mark and visually inspected the results. Readable candidate numbers seen on these sheets were already represented in the dataset, including Garden G001-G048 samples, Plaza P015A and the P000 closet, and Second-floor 2001-2009 and C201-C208 samples. The detector misses some marks obscured by furniture and returns false positives, so this is not proof of an exhaustive inventory. Candidate sheets and coordinates are in tools/A_CORE_tiles/*_rno_candidates.*.
+
+### To check later: inventory scan
+
+- Inspect missed and obscured R.NO. marks manually, especially First and Plaza rooms where overlapping strokes weaken the match. Verify all entrances and shafts, every doorway path and the isolated Garden enclosure; do not mark this draft complete on the basis of template correlation.

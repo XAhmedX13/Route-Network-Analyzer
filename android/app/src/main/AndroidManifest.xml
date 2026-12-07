@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- a short buzz at each new step of the walk -->
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- the "my location" button on the map -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- lets the app find the phone's text to speech and speech recognition (Android 11 and later) -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>

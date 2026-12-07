@@ -22,8 +22,8 @@ android {
         applicationId = "edu.auc.campus_route_finder"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 11
+        versionName = "2.9"
     }
 
     sourceSets {

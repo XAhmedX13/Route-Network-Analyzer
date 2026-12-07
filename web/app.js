@@ -309,7 +309,7 @@
       h += '<g class="bld" data-b="' + bi + '" id="bld' + bi + '"><rect x="' + (a[0] - w / 2) + '" y="' + (a[1] - hh / 2) + '" width="' + w + '" height="' + hh + '" rx="' + hh / 2 + '" stroke-width="' + 2.5 * u + '"/>' +
         '<text x="' + a[0] + '" y="' + a[1] + '" style="font-size:' + 20 * u + 'px">' + esc(code) + '</text></g>';
     });
-    h += '</g><g id="cRoute"></g><g id="cMark"></g><g id="cSel"></g><g id="cWalk"></g>';
+    h += '</g><g id="cRoute"></g><g id="cMark"></g><g id="cSel"></g><g id="cWalk"></g><g id="cMe"></g>';
     campusSvg.innerHTML = h;
     pzC.base = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
     pzC.fit(b, false, 0.02);
@@ -1136,6 +1136,75 @@
     const found = E.nearest(S.sel, NEAR[kind], S.mode === 'free', 5);
     $('found').innerHTML = found.length ? found.map((f) => resultRow(f.v, f.units)).join('') : '<li class="empty">Nothing found that way.</li>';
   }
+
+  // ---------- my location: the phone's GPS on the campus map ----------
+  // D.geo turns GPS into campus map units; it was fitted to the five campus gates (tools/make_web_data.py).
+  // GPS has no floor and is weak inside buildings, so this finds the nearest outdoor point, gate or building door.
+  const me = { watch: null, fix: false, x: 0, y: 0, acc: 0 };
+  function gpsToMap(lat, lon) {
+    const g = D.geo, dLat = lat - g[0], dLon = lon - g[1];
+    return { x: g[2] + g[4] * dLat + g[5] * dLon, y: g[3] + g[6] * dLat + g[7] * dLon };
+  }
+  // the nearest campus point that is a real place (not a hidden waypoint), and how far it is in metres
+  function nearestToMe() {
+    let best = -1, bd = Infinity;
+    sheetVerts[campusSheet].forEach((v) => {
+      if (E.isWaypoint(v)) return;
+      const d = Math.hypot(D.x[v] - me.x, D.y[v] - me.y);
+      if (d < bd) { bd = d; best = v; }
+    });
+    return { v: best, m: bd * D.geo[8] };
+  }
+  // blue dot, with a light circle as big as the GPS accuracy
+  function drawMe() {
+    const g = $('cMe'); if (!g || !me.fix) return;
+    const u = campusU, r = Math.max(me.acc / D.geo[8], 8 * u);
+    g.innerHTML = '<circle class="me-acc" cx="' + me.x + '" cy="' + me.y + '" r="' + r + '" stroke-width="' + u + '"/>' +
+      '<circle class="me-dot" cx="' + me.x + '" cy="' + me.y + '" r="' + 7 * u + '" stroke-width="' + 2.5 * u + '"/>';
+  }
+  // say which point you are nearest to, and use it as the start in directions
+  function showMe() {
+    const n = nearestToMe();
+    if (n.v < 0 || n.m > 300) { toast('You are about ' + (n.m / 1000).toFixed(1) + ' km from campus.'); return; }
+    if (S.dir) fromField.set(n.v);
+    else selectPlace(n.v);
+    requestAnimationFrame(() => {              // after selectPlace has moved the map: show the dot and the point together
+      setView('campus');
+      const span = Math.max(n.m / D.geo[8], 120) * 1.4;
+      pzC.fit({ x0: me.x - span, x1: me.x + span, y0: me.y - span, y1: me.y + span }, true, 0);
+    });
+    toast('You are near ' + E.name(n.v) + ', about ' + Math.round(n.m) + ' m away.');
+  }
+  function onFix(pos) {
+    const p = gpsToMap(pos.coords.latitude, pos.coords.longitude);
+    me.x = p.x; me.y = p.y; me.acc = pos.coords.accuracy || 0;
+    const first = !me.fix;
+    me.fix = true;
+    drawMe();
+    if (first) showMe();
+  }
+  function onGpsError(err) {
+    if (err.code === 3 && me.fix) return;    // no new fix for a while (standing still): keep the last one
+    stopGps();
+    toast(err.code === 1 ? 'Location is not allowed. Turn it on for this app in the phone settings.'
+      : 'Could not find your location. Try again outside, away from buildings.');
+  }
+  function stopGps() {
+    if (me.watch !== null) navigator.geolocation.clearWatch(me.watch);
+    me.watch = null; me.fix = false;
+    $('locBtn').classList.remove('on');
+    const g = $('cMe'); if (g) g.innerHTML = '';
+  }
+  // first tap: turn the GPS on and follow it. Next taps: show me again. Long press: turn it off.
+  $('locBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) { toast('This device cannot share its location.'); return; }
+    if (me.fix) { showMe(); return; }
+    if (me.watch !== null) return;           // still waiting for the first fix
+    $('locBtn').classList.add('on');
+    toast('Finding your location...');
+    me.watch = navigator.geolocation.watchPosition(onFix, onGpsError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  });
+  $('locBtn').addEventListener('contextmenu', (e) => { e.preventDefault(); if (me.watch !== null) { stopGps(); toast('Location is off.'); } });
 
   // ---------- directions mode ----------
   function enterDirections(opts) {

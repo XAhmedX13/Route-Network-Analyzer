@@ -1,0 +1,15 @@
+Job G Phase 2 room extraction complete.
+
+LIB_G
+LIB_P
+LIB_F1
+LIB_F2
+LIB_F3
+CC_P
+CC_F1
+CC_F2
+HUSS_P
+HUSS_F1
+HUSS_F2
+
+See G_extract.md for the inventory, excluded enclosures, and checker results.

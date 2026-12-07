@@ -1,0 +1,3 @@
+Job H Phase 2 complete.
+RESID_P, RESID_F1 and RESID_F2 room surveys and additions are recorded in H_extract.md.
+No rooms with verified entrances remain pending. The Phase 1 WALL flags are recorded in H_review.md.

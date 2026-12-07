@@ -1,0 +1,18 @@
+Job F Phase 2 room extraction complete.
+
+JAMEEL_P
+JAMEEL_F1
+JAMEEL_F2
+CORE_P
+CORE_F1
+CORE_F2
+CORE_F3
+PVA_P
+PVA_F1
+PVA_F2
+
+Left out on PVA_F2, because the plan shows no walking way to them:
+offices 2-019 and 2-020 (shared passage closed by a wall and a parapet)
+machine room 2-115 (roof service landing)
+
+See F_extract.md for the inventory and checker results.

@@ -267,6 +267,9 @@ body[data-view="campus"] .bldbar, body[data-view="campus"] .floorpick { opacity:
 .zoom-pair { display: flex; flex-direction: column; border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
 .zoom-pair .fab { border-radius: 0; box-shadow: none; }
 .zoom-pair .fab + .fab { border-top: 1px solid var(--line); }
+#locBtn.on { color: #1E6FD9; }                       /* blue while the GPS is on */
+.me-acc { fill: #1E6FD9; fill-opacity: .14; stroke: #1E6FD9; stroke-opacity: .4; }   /* how sure the GPS is */
+.me-dot { fill: #1E6FD9; stroke: #fff; }             /* where you are */
 .dir-fab {
   position: fixed; z-index: 15; right: 10px; bottom: calc(var(--sheet) + 16px);
   display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px 0 16px; border-radius: 18px; border: 0;

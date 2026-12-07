@@ -9,7 +9,7 @@ segment h - h2, the segment is split at the point P right in front of x, and x i
 instead of h. Weights keep the scale of the edges they replace.
 
 Only indoor floors are touched. Stairs and elevator edges, and the wall-avoiding paths made by
-SSER_reroute.py (keys with _RT_), are never used as corridor segments, and neither are door points
+SSER_reroute.py (keys with _RT_, and _RW_ from reroute_walls.py), are never used as corridor segments, and neither are door points
 that only lead into their room.
 """
 import math
@@ -30,7 +30,7 @@ def snap(locations, edges, building_of):
         if locations[a0][7] == locations[b0][7] and t0 not in ("STAIRS", "ELEVATOR") and is_hall[a0] and is_hall[b0]:
             hall_nb[a0] += 1
             hall_nb[b0] += 1
-    hall = [is_hall[v] and "_RT_" not in locations[v][1] and hall_nb[v] >= 2 for v in range(len(locations))]
+    hall = [is_hall[v] and "_RT_" not in locations[v][1] and "_RW_" not in locations[v][1] and hall_nb[v] >= 2 for v in range(len(locations))]
     key = [f[1] for f in locations]
 
     edge = {i: list(e) for i, e in enumerate(edges)}      # edge id -> [a, b, weight, type, accessible]
@@ -224,7 +224,7 @@ def tie_routes(locations, edges, building_of, max_dist=25.0):
         if sheet[a] == sheet[b] and t not in ("STAIRS", "ELEVATOR") and is_hall[a] and is_hall[b]:
             hall_nb[a] += 1
             hall_nb[b] += 1
-    corr = [is_hall[v] and "_RT_" not in locations[v][1] and hall_nb[v] >= 2 for v in range(len(locations))]
+    corr = [is_hall[v] and "_RT_" not in locations[v][1] and "_RW_" not in locations[v][1] and hall_nb[v] >= 2 for v in range(len(locations))]
     edges = [list(e) for e in edges]
     walls = {}
 
@@ -239,7 +239,7 @@ def tie_routes(locations, edges, building_of, max_dist=25.0):
         return g is not None and not R.crosses(g, (x[a] / R.CELL * R.ZOOM, y[a] / R.CELL * R.ZOOM), (px / R.CELL * R.ZOOM, py / R.CELL * R.ZOOM))
 
     added = 0
-    rt_points = [v for v in range(len(locations)) if "_RT_" in locations[v][1]]
+    rt_points = [v for v in range(len(locations)) if "_RT_" in locations[v][1] or "_RW_" in locations[v][1]]
     for r in rt_points:
         linked = set(b if a == r else a for a, b, *_ in edges if r in (a, b))
         best = None

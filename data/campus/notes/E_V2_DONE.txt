@@ -1,0 +1,7 @@
+Job E Phase 2 room extraction completed on 2026-12-05.
+
+Completed floors in order
+SSE_P SSE_F1 SSE_F2 ADMIN_G ADMIN_P ADMIN_F1 ADMIN_F2
+SPORTS_G SPORTS_P SPORTS_F1 PP_G PP_P
+
+The room inventories, exclusions for features with no drawn entrance, and checker results are recorded in E_extract.md.

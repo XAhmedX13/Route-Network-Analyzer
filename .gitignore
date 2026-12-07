@@ -31,3 +31,10 @@ android/build/
 android/app/build/
 android/local.properties
 android/*.log
+
+# Codex review jobs: helper scripts and checker pictures
+tools/E_*
+tools/F_*
+tools/G_*
+tools/H_*
+data/campus/check/

@@ -1,12 +1,16 @@
 package edu.auc.campusroute;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -23,6 +27,9 @@ import java.util.Locale;
 // who cannot see the screen well.
 public class MainActivity extends Activity {
     private static final int SPEECH_REQUEST = 7;
+    private static final int LOCATION_REQUEST = 8;
+    private GeolocationPermissions.Callback geoCallback;   // the page's location question, waiting for the user's answer
+    private String geoOrigin;
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -39,8 +46,20 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);                // the map does its own pinch zoom
         s.setBuiltInZoomControls(false);
         s.setTextZoom(100);                     // keep the layout as designed even with large system text
+        s.setGeolocationEnabled(true);          // the page's "my location" button uses the phone's GPS
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // the page asked for the location: answer at once if allowed, otherwise ask the user first
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (hasLocation()) { callback.invoke(origin, true, false); return; }
+                geoOrigin = origin;
+                geoCallback = callback;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+            }
+        });
         web.addJavascriptInterface(new Voice(), "AndroidVoice");
         setContentView(web);
 
@@ -98,6 +117,20 @@ public class MainActivity extends Activity {
         } else {
             web.evaluateJavascript("window.onVoiceError && window.onVoiceError(" + JSONObject.quote("nothing") + ")", null);
         }
+    }
+
+    private boolean hasLocation() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // the user answered the location question: pass the answer on to the page
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != LOCATION_REQUEST || geoCallback == null) return;
+        geoCallback.invoke(geoOrigin, hasLocation(), false);
+        geoCallback = null;
     }
 
     @Override

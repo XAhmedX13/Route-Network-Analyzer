@@ -1,0 +1,4 @@
+Job I stopped by the project owner's assistant on 10 Dec.
+The CORE_G theater control room island (G041, G042, stair STX5 and 7 corridor points)
+is still not joined: the plans do not show where the stair STX5 lands.
+It needs someone to check on site where that stair goes. See I_fix.md.

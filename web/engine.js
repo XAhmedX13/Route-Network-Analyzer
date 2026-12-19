@@ -1,8 +1,9 @@
 /*
  * engine.js
- * Routing logic of the web page (no DOM). Same idea as the C++ project:
- * an adjacency list built from the campus data, Dijkstra with a binary heap,
- * and a step builder that turns a path into readable directions.
+ * Connects the page to the project's C++ code (no DOM here).
+ * The C++ modules are compiled to WebAssembly in backend.js (see wasm/bridge.cpp):
+ * CampusData loads the graph, the BST finds keys, Dijkstra with the MinHeap finds routes.
+ * This file only passes questions to C++ and turns the answers into readable text.
  * Weights are PDF points of the 1:200 floor plans, about 7.06 cm each.
  */
 (function (root) {
@@ -13,28 +14,36 @@
   var STAIRS_SECONDS = 15;         // extra time for a flight of stairs
   var ELEVATOR_SECONDS = 40;       // waiting plus riding
 
-  var D, N, adjStart, adjTo, adjW, adjT, adjAcc, nameCache = [];
+  var UNREACHABLE = 2147483647;    // INT_MAX in the C++ code
+  var D, N, C, nameCache = [];     // C is the compiled C++ code
   var typeIs = {};
 
-  function init(data) {
+  // Starts the C++ code and gives it the campus in the same text format as data/campus/all_*.txt,
+  // so the project's own loader reads and checks it.
+  function start(data, backend) {
     D = data;
     N = D.keys.length;
     D.types.forEach(function (t, i) { typeIs[t] = i; });
-    // adjacency list in compact arrays (CSR): the edges of vertex v are adjStart[v] .. adjStart[v+1]
-    var degree = new Int32Array(N + 1), i;
-    for (i = 0; i < D.ea.length; i++) { degree[D.ea[i]]++; degree[D.eb[i]]++; }
-    adjStart = new Int32Array(N + 1);
-    for (i = 0; i < N; i++) adjStart[i + 1] = adjStart[i] + degree[i];
-    var fill = adjStart.slice(0, N), total = adjStart[N];
-    adjTo = new Int32Array(total); adjW = new Int32Array(total);
-    adjT = new Uint8Array(total); adjAcc = new Uint8Array(total);
-    function put(u, v, k) {
-      var p = fill[u]++;
-      adjTo[p] = v; adjW[p] = D.ew[k]; adjT[p] = D.et[k]; adjAcc[p] = D.eacc[k];
-    }
-    for (i = 0; i < D.ea.length; i++) { put(D.ea[i], D.eb[i], i); put(D.eb[i], D.ea[i], i); }
-    return api;
+    if (typeof backend !== 'function') return Promise.reject(new Error('backend.js did not load'));
+    return backend().then(function (module) {
+      C = module;
+      var rows = ['ID Key Label Type Building FloorIndex FloorName MapID X Y'], i, s;
+      for (i = 0; i < N; i++) {
+        s = D.sheets[D.sheet[i]];
+        rows.push([i, D.keys[i], D.labels[i], D.types[D.type[i]], D.buildings[s[1]][0], s[2], s[3], s[0], D.x[i], D.y[i]].join(' '));
+      }
+      C.FS.writeFile('/locations.txt', rows.join('\n'));
+      rows = ['FromID ToID Weight EdgeType Accessible'];
+      for (i = 0; i < D.ea.length; i++) rows.push([D.ea[i], D.eb[i], D.ew[i], D.edgeTypes[D.et[i]], D.eacc[i]].join(' '));
+      C.FS.writeFile('/edges.txt', rows.join('\n'));
+      var ok = C.ccall('campusLoad', 'boolean', ['string', 'string', 'number'], ['/locations.txt', '/edges.txt', N]);
+      C.FS.unlink('/locations.txt'); C.FS.unlink('/edges.txt');
+      if (!ok) throw new Error('The C++ loader rejected the campus data');
+      return api;
+    });
   }
+  // copies count ints out of the C++ memory
+  function ints(pointer, count) { return C.HEAP32.slice(pointer >> 2, (pointer >> 2) + count); }
 
   // ---------- names ----------
   function name(v) {
@@ -53,98 +62,27 @@
   }
   function meters(units) { return units * METERS_PER_UNIT; }
 
-  // ---------- binary heap of [distance, vertex] ----------
-  function Heap() { this.d = []; this.v = []; }
-  Heap.prototype.push = function (dist, vert) {
-    var d = this.d, v = this.v, i = d.length;
-    d.push(dist); v.push(vert);
-    while (i > 0) {
-      var p = (i - 1) >> 1;
-      if (d[p] <= d[i]) break;
-      var td = d[p]; d[p] = d[i]; d[i] = td;
-      var tv = v[p]; v[p] = v[i]; v[i] = tv;
-      i = p;
-    }
-  };
-  Heap.prototype.pop = function () {
-    var d = this.d, v = this.v, top = [d[0], v[0]], last = d.length - 1;
-    d[0] = d[last]; v[0] = v[last]; d.pop(); v.pop();
-    var i = 0, n = d.length;
-    while (true) {
-      var l = 2 * i + 1, r = l + 1, m = i;
-      if (l < n && d[l] < d[m]) m = l;
-      if (r < n && d[r] < d[m]) m = r;
-      if (m === i) break;
-      var td = d[m]; d[m] = d[i]; d[i] = td;
-      var tv = v[m]; v[m] = v[i]; v[i] = tv;
-      i = m;
-    }
-    return top;
-  };
-  Heap.prototype.size = function () { return this.d.length; };
-
-  // ---------- Dijkstra ----------
-  // Returns distances and previous-vertex arrays from source.
-  // stepFree skips every edge that is not accessible (all stairs).
-  // Stops early when target is settled.
-  function dijkstra(source, stepFree, target) {
-    var dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
-    var done = new Uint8Array(N), heap = new Heap();
-    dist[source] = 0; heap.push(0, source);
-    while (heap.size() > 0) {
-      var top = heap.pop(), u = top[1];
-      if (done[u]) continue;
-      done[u] = 1;
-      if (u === target) break;
-      for (var p = adjStart[u]; p < adjStart[u + 1]; p++) {
-        if (stepFree && !adjAcc[p]) continue;
-        var v = adjTo[p], nd = dist[u] + adjW[p];
-        if (nd < dist[v]) { dist[v] = nd; prev[v] = u; heap.push(nd, v); }
-      }
-    }
-    return { dist: dist, prev: prev };
-  }
-
-  function edgeBetween(a, b, stepFree) {
-    var best = -1;
-    for (var p = adjStart[a]; p < adjStart[a + 1]; p++) {
-      if (adjTo[p] !== b) continue;
-      if (stepFree && !adjAcc[p]) continue;
-      if (best < 0 || adjW[p] < adjW[best]) best = p;
-    }
-    return best;
-  }
-
+  // ---------- routes, all found by the C++ code ----------
   function route(from, to, stepFree) {
-    if (from === to) return { path: [from], units: 0, edges: [], found: true };
-    var r = dijkstra(from, stepFree, to);
-    if (r.dist[to] === Infinity) return { found: false };
-    var path = [], v = to;
-    while (v !== -1) { path.push(v); v = r.prev[v]; }
-    path.reverse();
-    var edges = [];
+    if (!C._campusRoute(from, to, stepFree ? 1 : 0)) return { found: false };
+    var path = Array.from(ints(C._campusPath(), C._campusPathLength())), edges = [], seconds = 0;
     for (var i = 0; i + 1 < path.length; i++) {
-      var p = edgeBetween(path[i], path[i + 1], stepFree);
-      edges.push({ a: path[i], b: path[i + 1], w: adjW[p], t: adjT[p], acc: adjAcc[p] });
+      var a = path[i], b = path[i + 1];
+      edges.push({ a: a, b: b, w: C._campusEdgeWeight(a, b), t: C._campusEdgeType(a, b), acc: C._campusEdgeAccessible(a, b) });
     }
-    var seconds = 0;
     edges.forEach(function (e) {
       seconds += meters(e.w) / WALK_SPEED;
       if (D.edgeTypes[e.t] === 'STAIRS') seconds += STAIRS_SECONDS;
       if (D.edgeTypes[e.t] === 'ELEVATOR') seconds += ELEVATOR_SECONDS;
     });
-    return { found: true, path: path, edges: edges, units: r.dist[to], seconds: seconds };
+    return { found: true, path: path, edges: edges, units: C._campusTotal(), seconds: seconds };
   }
 
   // The nearest vertices of some types from a start (step-free or not).
   function nearest(from, typeNames, stepFree, limit) {
-    var r = dijkstra(from, stepFree), wanted = {}, out = [];
-    typeNames.forEach(function (t) { wanted[typeIs[t]] = true; });
-    for (var v = 0; v < N; v++) {
-      if (v !== from && wanted[D.type[v]] && r.dist[v] < Infinity) out.push({ v: v, units: r.dist[v] });
-    }
-    out.sort(function (a, b) { return a.units - b.units; });
-    return out.slice(0, limit || 5);
+    var mask = typeNames.reduce(function (m, t) { return m | (1 << typeIs[t]); }, 0);
+    var count = C._campusNearest(from, mask, stepFree ? 1 : 0, limit || 5);
+    return Array.from(ints(C._campusPath(), count)).map(function (v) { return { v: v, units: C._campusDistanceTo(v) }; });
   }
 
   // ---------- plain-words description of a place ----------
@@ -155,17 +93,17 @@
   };
   // returns a few short sentences, e.g. "A classroom on the First floor of X. About 12 m from the nearest elevator. Close to Lab 2111."
   function describe(v) {
-    var t = typeName(v), out = [], r = dijkstra(v, false), best = {}, close = [], x;
+    var t = typeName(v), out = [], dist = ints(C._campusDistances(v, 0), N), best = {}, close = [], x;
     var where = isOutdoors(v) ? 'outdoors on the campus walkways' : 'on the ' + floorName(v) + ' floor of ' + building(v)[1];
     out.push(WHAT[t] + ' ' + where + '.');
     for (x = 0; x < N; x++) {
-      if (x === v || r.dist[x] === Infinity || isWaypoint(x)) continue;
+      if (x === v || dist[x] === UNREACHABLE || isWaypoint(x)) continue;
       var tx = typeName(x), same = D.sheet[x] === D.sheet[v];
       if (!same) continue;                                  // landmarks on the same floor only
       if (tx === 'ELEVATOR' || tx === 'RESTROOM' || tx === 'STAIRS' || tx === 'ENTRANCE') {
-        if (!best[tx] || r.dist[x] < best[tx].d) best[tx] = { v: x, d: r.dist[x] };
+        if (!best[tx] || dist[x] < best[tx].d) best[tx] = { v: x, d: dist[x] };
       } else if (tx === 'ROOM' || tx === 'CLASSROOM' || tx === 'CAFE' || tx === 'RESTAURANT') {
-        close.push({ v: x, d: r.dist[x] });
+        close.push({ v: x, d: dist[x] });
       }
     }
     var kinds = [['ELEVATOR', 'elevator'], ['RESTROOM', 'restroom'], ['STAIRS', 'stairs'], ['ENTRANCE', 'entrance']], bits = [];
@@ -397,7 +335,7 @@
     out.sort(function (a, b) { return b.score - a.score || a.len - b.len; });
     return out.slice(0, limit || 8).map(function (o) { return o.v; });
   }
-  function findKey(key) { return D.keys.indexOf(key); }
+  function findKey(key) { return C.ccall('campusFind', 'number', ['string'], [key]); }   // BST search in C++
 
   // ---------- formatting ----------
   function formatTime(seconds) {
@@ -407,9 +345,9 @@
   function formatMeters(m) { return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m'; }
 
   var api = {
-    init: init, name: name, building: building, sheetOf: sheetOf, typeName: typeName, isWaypoint: isWaypoint,
+    start: start, name: name, building: building, sheetOf: sheetOf, typeName: typeName, isWaypoint: isWaypoint,
     isOutdoors: isOutdoors, place: place, floorName: floorName, meters: meters,
-    dijkstra: dijkstra, route: route, nearest: nearest, steps: steps,
+    route: route, nearest: nearest, steps: steps,
     describe: describe, search: search, floorsOf: floorsOf, buildings: function () { return D.buildings; }, findKey: findKey, formatTime: formatTime, formatMeters: formatMeters,
     count: function () { return N; },
     data: function () { return D; }

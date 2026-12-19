@@ -7,7 +7,7 @@ plugins {
 val webAssets: File = layout.buildDirectory.dir("generated/webAssets").get().asFile
 val copyWeb by tasks.registering(Copy::class) {
     from(rootProject.file("../web")) {
-        include("index.html", "style.css", "app.js", "engine.js", "data.js", "plans.js", "logo.svg", "plans/**")
+        include("index.html", "style.css", "app.js", "engine.js", "backend.js", "data.js", "plans.js", "logo.svg", "plans/**")
     }
     into(File(webAssets, "web"))
 }
@@ -22,8 +22,8 @@ android {
         applicationId = "edu.auc.campus_route_finder"
         minSdk = 24
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.9"
+        versionCode = 12
+        versionName = "3.0"
     }
 
     sourceSets {

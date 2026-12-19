@@ -1,9 +1,8 @@
-/* app.js: the interface of the Campus Route Finder. The routing itself is in engine.js. */
-(function () {
+/* app.js: the interface of the Campus Route Finder. The routing is the project's C++ code, called through engine.js. */
+window.Engine.start(window.CAMPUS, window.CampusBackend).then(function (E) {
   'use strict';
 
   const D = window.CAMPUS;
-  const E = window.Engine.init(D);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const icon = (id) => '<svg><use href="#' + id + '"/></svg>';
@@ -1502,4 +1501,7 @@
 
   // handy for testing from the console
   window.__app = { S, E, findRoute, fromField, toField, qField, renderAt, setMode, selectPlace, enterDirections, startNav, stopNav, setSheetSize };
-})();
+}).catch(function (error) {
+  console.error(error);
+  document.getElementById('status').textContent = 'The route finder could not start. Please reload the page.';
+});

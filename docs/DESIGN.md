@@ -1,6 +1,4 @@
-# Design Document: AUC Route Network Analyzer (Milestone 2)
-
-> Each member should check the section about their own module before submission.
+# Design Document: AUC Route Network Analyzer
 
 ## 1. Problem and Approach
 
@@ -64,7 +62,7 @@ V = locations, E = connections, h = BST height.
 
 | Operation | Algorithm | Time | Notes |
 |---|---|---|---|
-| Load data | CampusData | O(V + E) plus duplicate checks | Locations first, then edges |
+| Load data | CampusData | O(V²) for locations, O(E · d) for edges | Duplicate keys and edges are checked; d = edges of one vertex |
 | Search by key | BST | O(h): O(log V) average, O(V) worst | Worst case if keys are inserted in sorted order |
 | Build search index | BST inserts | O(V · h) | |
 | BFS / DFS | Queue / Stack | O(V + E) | Each vertex and edge handled once |
@@ -86,19 +84,19 @@ V = locations, E = connections, h = BST height.
 - Each floor's stair or elevator landing is its own vertex. Floors are joined by edges of type STAIRS or ELEVATOR.
 - Every edge has an `accessible` flag. Stairs are always inaccessible.
 - An accessible route runs Dijkstra with `accessibleOnly = true`, so inaccessible edges are skipped. If no route remains, the app says so rather than showing a route with stairs.
-- Accessibility must be verified on site; it is never guessed from coordinates.
+- The accessible flags come from the floor plans and have not been verified on site yet.
 - `displayRoute` prints "take the elevator/stairs from X to Y" when consecutive stops are on different floors.
 
 ## 6. Data Decisions
 
-- The Milestone 2 dataset is a small SSE-centered sample (about 20–35 vertices) rather than the large supplied dataset.
+- The default dataset in `data/` is a small part of the SSE building (31 locations, 34 connections), small enough to check by hand.
 - Weights are positive integers (the loader rejects 0 and negative values). The unit is a PDF point of the 1:200 floor plans, about 7 cm, so weights are estimates and are not labelled as meters.
 - The data files are space separated, so no field may contain a space (labels use `_`).
 - Besides the small SSE demo in `data/`, the whole university (11 buildings joined by the campus walkways) is in `data/campus/`. It is built from the AUC floor plans: room names are text in the PDFs, room numbers are drawings that were read visually, and `tools/merge_campus.py` joins the per-building files into `all_locations.txt` and `all_edges.txt`.
-- The graph is an adjacency list, so the whole campus (about 5800 locations and 6000 edges) needs roughly 12 000 edge nodes instead of about 34 million matrix cells, and it loads in a few milliseconds.
+- The graph is an adjacency list, so the whole campus (30,341 locations and 34,793 edges) needs 69,586 edge nodes instead of about 920 million matrix cells. It loads in about 3 seconds, because `addVertex` compares each new key with all earlier keys, which is O(V²) in total.
 - Coordinates (x, y) are for display only and are not used as routing weights.
 - Each undirected edge appears once in `edges.txt` and is stored in both adjacency lists, but counted once.
-- Search keys are unique (for example `SSE_First_Room_101`); labels may repeat (several "Stairs").
+- Search keys are unique (for example `SSE_F1_1214`); labels may repeat (several "Stairs").
 
 ## 7. Failure Handling
 
@@ -127,7 +125,8 @@ Each module has its own test in `tests/`, run with `make test`. `test_applicatio
 
 ## 9. Trade-offs and Future Work
 
-- **Unbalanced BST:** simple and enough for a small campus, but O(V) in the worst case. An AVL tree would guarantee O(log V).
+- **Unbalanced BST:** simple, but O(V) in the worst case. On the full campus its height is 2,531. An AVL tree would guarantee O(log V).
 - **Exact-key search:** reliable, but not friendly. Case-insensitive search or prefix suggestions (possible because the BST keeps keys sorted) could be added.
 - **Heap without decrease-key:** simpler code at the cost of up to E heap entries.
-- **Future:** more buildings and floors, converting the supplied campus data, and a map visualization.
+- **Website and Android app:** both show the routes on a map and run the same C++ code, compiled to WebAssembly (`wasm/`).
+- **Future:** faster loading, a balanced search tree, and checking the weights and accessible flags on site.

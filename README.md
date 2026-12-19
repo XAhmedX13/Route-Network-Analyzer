@@ -27,6 +27,7 @@ The project uses graph algorithms such as BFS, DFS, Dijkstra's shortest-path alg
 - BFS / DFS exploration from any location
 - Network statistics: connected components, isolated locations, most connected locations
 - Minimum spanning tree with Prim and with Kruskal
+- Website and Android app that show the routes on a map and run the same C++ code
 
 ## Building and Running
 
@@ -47,13 +48,13 @@ Start it directly with `./build/campus_app`. To load a different dataset:
 ./build/campus_app path/to/locations.txt path/to/edges.txt
 ```
 
-The whole university (about 5800 locations, all buildings joined by the campus walkways) is in `data/campus/`:
+The whole university (30,341 locations and 34,793 connections, 11 buildings joined by the campus walkways) is in `data/campus/`:
 
 ```bash
 ./build/campus_app data/campus/all_locations.txt data/campus/all_edges.txt
 ```
 
-`data/campus/all_*.txt` is built from the per-building files by `python tools/merge_campus.py`.
+Loading it takes about 3 seconds. `data/campus/all_*.txt` is built from the per-building files by `python tools/merge_campus.py`.
 
 ## Using the Program
 
@@ -66,21 +67,20 @@ The whole university (about 5800 locations, all buildings joined by the campus w
 9. Kruskal MST           0. Exit
 ```
 
-Locations are chosen by their **search key** (for example `SSE_First_Room_101`). Option 1 lists every key. Keys are case-sensitive.
+Locations are chosen by their **search key** (for example `SSE_F1_1214`). Option 1 lists every key. Keys are case-sensitive.
 
 Example: shortest route
 
 ```
 Enter choice: 3
-From (location key): SSE_Plaza_Entrance_A
-To (location key): SSE_First_Room_101
-Route (5 stops, total cost 36):
-  1. Entrance A  [SSE, Plaza]
-  2. Hallway 1  [SSE, Plaza]
-  3. Lift A Plaza  [SSE, Plaza]
-       take the elevator from Plaza to First
-  4. Lift A First  [SSE, First]
-  5. Room 101  [SSE, First]
+From (location key): SSE_P_ST03
+To (location key): SSE_F1_1214
+Route (4 stops, total cost 284):
+  1. Stairs_03  [SSE, Plaza]
+       take the stairs from Plaza to First
+  2. Stairs_03  [SSE, First]
+  3. Corridor_West  [SSE, First]
+  4. Lab_Organic_1214  [SSE, First]
 ```
 
 ## Input Format
@@ -91,7 +91,7 @@ Both files use a **space** between fields and start with a header line. No field
 
 ```
 ID Key Label Type Building FloorIndex FloorName MapID X Y
-0 SSE_Plaza_Entrance_A Entrance_A ENTRANCE SSE 0 Plaza SSE_PLZ 100 200
+0 SSE_P_ST03 Stairs_03 STAIRS SSE 0 Plaza SSE_P 270 225
 ```
 
 - **Key**: unique, no spaces; this is what users type to search
@@ -102,7 +102,7 @@ ID Key Label Type Building FloorIndex FloorName MapID X Y
 
 ```
 FromID ToID Weight EdgeType Accessible
-0 1 12 CORRIDOR 1
+1 2 40 CORRIDOR 1
 ```
 
 - **Weight**: positive integer (0 is rejected), in estimated units of about 7 cm (PDF points of the 1:200 floor plans), not verified meters
@@ -114,12 +114,16 @@ FromID ToID Weight EdgeType Accessible
 ```
 include/   headers          src/    implementations + main.cpp
 tests/     one test per module      data/   locations.txt, edges.txt
-docs/      DESIGN.md (architecture, algorithms, complexity)
+docs/      DESIGN.md (architecture, algorithms, complexity), final report
+web/       website            android/   Android app (release/ has the APK)
+wasm/      builds the C++ code for the website and the app
+tools/     Python scripts that prepare the campus data
 ```
 
 ## Limitations
 
-- The dataset is a small sample centered on the SSE building; weights are estimates.
+- The default dataset is a small part of the SSE building; the full campus is in `data/campus/`. Weights in both are estimates from the floor plans.
+- On the full campus, 12 points near the Core theater are not connected to the rest, so Prim and Kruskal report that no spanning tree exists.
 - Search needs the exact key (case-sensitive). There are no suggestions for misspelled names.
 - Accessibility flags must be verified on site before the route can be relied on.
-- The BST is not self-balancing, so a key file sorted alphabetically makes searches O(n).
+- The BST is not self-balancing, so a key file sorted alphabetically makes searches O(V).
